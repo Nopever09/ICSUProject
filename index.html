@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="th" class="bg-app">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b2733" />
+  <title>PneumoScan — คัดกรองปอดอักเสบจากภาพ X-ray</title>
+  <meta name="description" content="เว็บแอปคัดกรองและวิเคราะห์ความเสี่ยงโรคปอดอักเสบจากภาพฟิล์มเอกซเรย์ทรวงอก ด้วยโมเดล Teachable Machine และ Gemini AI แบ่งระดับความเสี่ยงเป็น สูง / กลาง / ต่ำ" />
+
+  <!-- TensorFlow.js + Teachable Machine Image library -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3v4a4 4 0 0 1-4 4c0 5 2 9 4 10 1.2-.6 2-2 2-4"/>
+            <path d="M16 3v4a4 4 0 0 0 4 4c0 5-2 9-4 10-1.2-.6-2-2-2-4"/>
+            <path d="M12 8v8"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>PneumoScan</strong>
+          <span>AI Chest X-ray Screening</span>
+        </div>
+      </div>
+      <button id="settingsBtn" class="btn btn-ghost" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>ตั้งค่า</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap main">
+    <section class="hero">
+      <span class="pill">การคัดกรองเบื้องต้นด้วย AI</span>
+      <h1 class="text-balance">คัดกรองความเสี่ยง<span class="hl">โรคปอดอักเสบ</span>จากภาพฟิล์มเอกซเรย์ทรวงอก</h1>
+      <p class="lead text-pretty">
+        อัปโหลดภาพ X-ray ทรวงอก ระบบจะวิเคราะห์ด้วยโมเดล Teachable Machine ร่วมกับ Gemini AI
+        แล้วจัดระดับความเสี่ยงเป็น <b>สูง</b> / <b>กลาง</b> / <b>ต่ำ</b> พร้อมคำอธิบายประกอบ
+      </p>
+    </section>
+
+    <div class="layout">
+      <!-- LEFT: upload -->
+      <section class="card upload-card" aria-labelledby="uploadTitle">
+        <h2 id="uploadTitle" class="card-title">1. อัปโหลดภาพเอกซเรย์</h2>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="เลือกหรือวางไฟล์ภาพเอกซเรย์">
+          <input id="fileInput" type="file" accept="image/*" hidden />
+          <div id="dzEmpty" class="dz-empty">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p class="dz-title">ลากไฟล์มาวาง หรือคลิกเพื่อเลือก</p>
+            <p class="dz-hint">รองรับ JPG, PNG · แนะนำภาพ X-ray ทรวงอกด้านหน้า (PA/AP)</p>
+          </div>
+          <img id="preview" class="preview" alt="ภาพเอกซเรย์ที่อัปโหลด" hidden />
+        </div>
+
+        <div class="actions">
+          <button id="analyzeBtn" class="btn btn-primary" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>วิเคราะห์ภาพ</span>
+          </button>
+          <button id="clearBtn" class="btn btn-ghost" type="button" disabled>ล้างภาพ</button>
+        </div>
+
+        <div class="engine-status" id="engineStatus">
+          <div class="status-row">
+            <span class="dot" id="tmDot"></span>
+            <span>โมเดล Teachable Machine: <b id="tmState">ยังไม่ได้โหลด</b></span>
+          </div>
+          <div class="status-row">
+            <span class="dot" id="gmDot"></span>
+            <span>Gemini API: <b id="gmState">ยังไม่ได้ตั้งค่า</b></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: results -->
+      <section class="card result-card" aria-labelledby="resultTitle" aria-live="polite">
+        <h2 id="resultTitle" class="card-title">2. ผลการคัดกรอง</h2>
+
+        <div id="resultEmpty" class="result-empty">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <p>ยังไม่มีผลการวิเคราะห์ — อัปโหลดภาพแล้วกด “วิเคราะห์ภาพ”</p>
+        </div>
+
+        <div id="resultLoading" class="result-loading" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <p id="loadingText">กำลังวิเคราะห์ภาพ…</p>
+        </div>
+
+        <div id="resultContent" class="result-content" hidden>
+          <div id="riskBanner" class="risk-banner">
+            <div class="risk-level">
+              <span class="risk-label">ระดับความเสี่ยง</span>
+              <strong id="riskText">—</strong>
+            </div>
+            <div class="risk-score">
+              <span id="riskScore">0%</span>
+              <small>ความน่าจะเป็นปอดอักเสบ</small>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3 class="section-title">คะแนนจากโมเดล (Teachable Machine)</h3>
+            <div id="tmBars" class="bars"></div>
+          </div>
+
+          <div class="section">
+            <h3 class="section-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1z"/></svg>
+              คำอธิบายจาก Gemini AI
+            </h3>
+            <div id="geminiOut" class="gemini-out">—</div>
+          </div>
+
+          <p class="disclaimer">
+            ⚠️ ผลลัพธ์นี้เป็นเพียงการคัดกรองเบื้องต้นด้วย AI เท่านั้น
+            ไม่สามารถใช้แทนการวินิจฉัยของแพทย์ผู้เชี่ยวชาญได้ กรุณาปรึกษาแพทย์เสมอ
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>PneumoScan · เครื่องมือคัดกรองเพื่อการศึกษา · ไม่ใช่อุปกรณ์ทางการแพทย์</p>
+    </div>
+  </footer>
+
+  <!-- Settings modal -->
+  <div id="settingsModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h2 id="settingsTitle">ตั้งค่าการเชื่อมต่อ</h2>
+        <button class="btn btn-ghost icon" type="button" data-close aria-label="ปิด">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field">
+          <span class="field-label">Gemini API Key <small>(Google AI Studio · Free plan)</small></span>
+          <input id="apiKeyInput" class="input" type="password" placeholder="AIza…" autocomplete="off" />
+          <small class="field-hint">รับคีย์ฟรีได้ที่ Google AI Studio → Get API key · คีย์จะถูกเก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น</small>
+        </label>
+
+        <label class="field">
+          <span class="field-label">Gemini Model</span>
+          <select id="modelSelect" class="input">
+            <option value="gemini-2.0-flash">gemini-2.0-flash (แนะนำ)</option>
+            <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
+            <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+          </select>
+        </label>
+
+        <hr class="divider" />
+
+        <label class="field">
+          <span class="field-label">Teachable Machine — Model URL</span>
+          <input id="tmUrlInput" class="input" type="text" placeholder="https://teachablemachine.withgoogle.com/models/xxxxxxxx/" />
+          <small class="field-hint">วาง URL ที่ได้จาก Teachable Machine (Export Model → Tensorflow.js → Upload / Shareable link)</small>
+        </label>
+
+        <div class="field">
+          <span class="field-label">ตั้งชื่อคลาสที่หมายถึง “ปอดอักเสบ”</span>
+          <input id="pneumoClassInput" class="input" type="text" placeholder="เช่น PNEUMONIA, Pneumonia, ปอดอักเสบ" />
+          <small class="field-hint">ระบบใช้ค่านี้เพื่อรู้ว่าคลาสไหนคือผลบวก (คั่นหลายชื่อด้วยเครื่องหมายจุลภาค)</small>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button id="saveSettings" class="btn btn-primary" type="button">บันทึกและโหลดโมเดล</button>
+        <button class="btn btn-ghost" type="button" data-close>ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
